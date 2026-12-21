@@ -1,0 +1,209 @@
+{
+  "entities": {
+    "Department": {
+      "title": "Department",
+      "description": "One of the 8 AITAM academic departments with overview, block location, courses, and labs.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 16, "pattern": "^[A-Z]+$" },
+        "code": { "type": "string", "enum": ["CSE", "IT", "ECE", "EEE", "MECH", "CSM", "CSD", "CSC"] },
+        "name": { "type": "string", "maxLength": 140 },
+        "block": { "type": "string", "maxLength": 80 },
+        "hodName": { "type": "string", "maxLength": 120 },
+        "email": { "type": "string", "maxLength": 180 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "established": { "type": "number" },
+        "intake": { "type": "number" },
+        "overview": { "type": "string", "maxLength": 2000 }
+      },
+      "required": ["id", "code", "name", "block", "hodName", "email", "overview"]
+    },
+    "Facility": {
+      "title": "Facility",
+      "description": "Campus facility record with location, timings, and highlights.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "maxLength": 140 },
+        "category": { "type": "string", "maxLength": 60 },
+        "location": { "type": "string", "maxLength": 120 },
+        "timings": { "type": "string", "maxLength": 120 },
+        "contact": { "type": "string", "maxLength": 100 },
+        "summary": { "type": "string", "maxLength": 1000 }
+      },
+      "required": ["id", "name", "category", "location", "timings", "summary"]
+    },
+    "Event": {
+      "title": "Event",
+      "description": "College event with 2-day non-destructive auto-archiving after eventDate.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "maxLength": 200 },
+        "category": { "type": "string", "maxLength": 60 },
+        "scope": { "type": "string", "enum": ["College-Wide", "CSE", "IT", "ECE", "EEE", "MECH", "CSM", "CSD", "CSC"] },
+        "description": { "type": "string", "maxLength": 4000 },
+        "eventDate": { "type": "string", "maxLength": 20 },
+        "deadlineDate": { "type": "string", "maxLength": 20 },
+        "venue": { "type": "string", "maxLength": 160 },
+        "archived": { "type": "boolean" }
+      },
+      "required": ["id", "title", "category", "scope", "description", "eventDate"]
+    },
+    "Notice": {
+      "title": "Notice",
+      "description": "Approved circular notice published via Human-in-the-Loop AI Circular Reader.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "scope": { "type": "string", "enum": ["College-Wide", "CSE", "IT", "ECE", "EEE", "MECH", "CSM", "CSD", "CSC"] },
+        "category": { "type": "string", "enum": ["Event", "Exam", "Fee", "General Notice"] },
+        "title": { "type": "string", "maxLength": 200 },
+        "description": { "type": "string", "maxLength": 4000 },
+        "eventDate": { "type": "string", "maxLength": 20 },
+        "deadlineDate": { "type": "string", "maxLength": 20 }
+      },
+      "required": ["id", "scope", "category", "title", "description"]
+    },
+    "Procedure": {
+      "title": "Procedure",
+      "description": "Step-by-step administrative procedure guide.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "maxLength": 160 },
+        "office": { "type": "string", "maxLength": 120 },
+        "processingTime": { "type": "string", "maxLength": 80 },
+        "summary": { "type": "string", "maxLength": 1000 }
+      },
+      "required": ["id", "title", "office", "summary"]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user profile with role metadata.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "email": { "type": "string", "maxLength": 180 },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "role": { "type": "string", "enum": ["student", "faculty", "parent", "admin"] },
+        "department": { "type": "string", "maxLength": 16 },
+        "rollNumber": { "type": "string", "maxLength": 32 },
+        "linkedStudentRoll": { "type": "string", "maxLength": 32 },
+        "photoUrl": { "type": "string", "maxLength": 600 },
+        "emailVerifiedByCode": { "type": "boolean" }
+      },
+      "required": ["uid", "email", "displayName", "role"]
+    },
+    "Student": {
+      "title": "Student",
+      "description": "Academic record for a student linked by roll number and parent email.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 32, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "rollNumber": { "type": "string", "maxLength": 32 },
+        "name": { "type": "string", "maxLength": 120 },
+        "department": { "type": "string", "enum": ["CSE", "IT", "ECE", "EEE", "MECH", "CSM", "CSD", "CSC"] },
+        "year": { "type": "number" },
+        "section": { "type": "string", "maxLength": 8 },
+        "regularClassroom": { "type": "string", "maxLength": 60 },
+        "email": { "type": "string", "maxLength": 180 },
+        "parentEmail": { "type": "string", "maxLength": 180 },
+        "attendancePercent": { "type": "number" },
+        "feeDues": { "type": "number" }
+      },
+      "required": ["id", "rollNumber", "name", "department", "email", "parentEmail"]
+    },
+    "Faculty": {
+      "title": "Faculty",
+      "description": "Faculty profile where designation is Admin-locked.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "maxLength": 120 },
+        "department": { "type": "string", "enum": ["CSE", "IT", "ECE", "EEE", "MECH", "CSM", "CSD", "CSC"] },
+        "designation": { "type": "string", "maxLength": 100 },
+        "contactNumber": { "type": "string", "maxLength": 30 },
+        "email": { "type": "string", "maxLength": 180 },
+        "photoUrl": { "type": "string", "maxLength": 600 }
+      },
+      "required": ["id", "name", "department", "designation", "email"]
+    },
+    "TimetableSlot": {
+      "title": "TimetableSlot",
+      "description": "Weekly class schedule entry used for tables and Parent voice schedule lookup.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 80, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "department": { "type": "string", "enum": ["CSE", "IT", "ECE", "EEE", "MECH", "CSM", "CSD", "CSC"] },
+        "year": { "type": "number" },
+        "section": { "type": "string", "maxLength": 8 },
+        "day": { "type": "string", "maxLength": 16 },
+        "startTime": { "type": "string", "maxLength": 10 },
+        "endTime": { "type": "string", "maxLength": 10 },
+        "subject": { "type": "string", "maxLength": 120 },
+        "room": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["id", "department", "day", "startTime", "endTime", "subject", "room"]
+    },
+    "LostFoundItem": {
+      "title": "LostFoundItem",
+      "description": "Lost & Found item posted by authenticated users; claimed only by original poster or Admin.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "itemName": { "type": "string", "maxLength": 140 },
+        "description": { "type": "string", "maxLength": 1000 },
+        "foundLocation": { "type": "string", "maxLength": 160 },
+        "contactInfo": { "type": "string", "maxLength": 160 },
+        "imageUrl": { "type": "string", "maxLength": 2000 },
+        "postedByUid": { "type": "string", "maxLength": 128 },
+        "postedByName": { "type": "string", "maxLength": 120 },
+        "status": { "type": "string", "enum": ["active", "claimed"] }
+      },
+      "required": ["id", "itemName", "foundLocation", "contactInfo", "postedByUid", "postedByName", "status"]
+    }
+  },
+  "firestore": {
+    "/departments/{deptId}": {
+      "schema": { "$ref": "Department" },
+      "description": "Publicly readable catalog of the 8 AITAM departments; Admin write."
+    },
+    "/facilities/{facilityId}": {
+      "schema": { "$ref": "Facility" },
+      "description": "Publicly readable catalog of the 12 campus facilities; Admin write."
+    },
+    "/events/{eventId}": {
+      "schema": { "$ref": "Event" },
+      "description": "Publicly readable active and archived campus events; Admin write."
+    },
+    "/notices/{noticeId}": {
+      "schema": { "$ref": "Notice" },
+      "description": "Approved college-wide and department-specific circular notices; Admin write."
+    },
+    "/procedures/{procId}": {
+      "schema": { "$ref": "Procedure" },
+      "description": "Step-by-step administrative procedures; public read, Admin write."
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "UserProfile" },
+      "description": "Private user profile metadata with owner-only read and locked RBAC role."
+    },
+    "/students/{studentId}": {
+      "schema": { "$ref": "Student" },
+      "description": "Academic student records scoped to owner student, linked parent, faculty, and Admin."
+    },
+    "/faculty/{facultyId}": {
+      "schema": { "$ref": "Faculty" },
+      "description": "Faculty profiles readable by signed-in users; designation strictly Admin-locked."
+    },
+    "/timetables/{slotId}": {
+      "schema": { "$ref": "TimetableSlot" },
+      "description": "Weekly timetables readable by signed-in users; Admin write."
+    },
+    "/lostFound/{itemId}": {
+      "schema": { "$ref": "LostFoundItem" },
+      "description": "Lost & Found posts readable/creatable by signed-in users; claimable by original poster or Admin."
+    }
+  }
+}

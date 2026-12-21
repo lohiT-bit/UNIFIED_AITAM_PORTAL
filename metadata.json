@@ -1,0 +1,6 @@
+{
+  "name": "AITAM Campus Portal",
+  "description": "AI-powered campus portal for Aditya Institute of Technology and Management (AITAM), Tekkali, featuring role-based dashboards, an AI Circular Reader with human-in-the-loop approval, automated deadline tracking, Lost & Found, and a multilingual voice assistant.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

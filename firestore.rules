@@ -1,0 +1,346 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Default deny catch-all safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Shared hardened helper primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function hasVerifiedEmail() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        (hasVerifiedEmail() && request.auth.token.email == 'lohitbalivada26@gmail.com') ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function getUserRole() {
+      return exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        ? get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role
+        : '';
+    }
+
+    function isFacultyUser() {
+      return isSignedIn() && getUserRole() == 'faculty';
+    }
+
+    function isValidDepartmentCode(val) {
+      return val is string && val in ['CSE', 'IT', 'ECE', 'EEE', 'MECH', 'CSM', 'CSD', 'CSC'];
+    }
+
+    function isValidScope(val) {
+      return val is string && val in ['College-Wide', 'CSE', 'IT', 'ECE', 'EEE', 'MECH', 'CSM', 'CSD', 'CSC'];
+    }
+
+    function isOptString(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    // Entity validation blueprints
+    function isValidDepartment(data) {
+      return data.keys().hasAll(['id', 'code', 'name', 'block', 'hodName', 'email', 'overview']) &&
+        isValidId(data.id) &&
+        isValidDepartmentCode(data.code) &&
+        data.name is string && data.name.size() <= 140 &&
+        data.block is string && data.block.size() <= 80 &&
+        data.hodName is string && data.hodName.size() <= 120 &&
+        data.email is string && data.email.size() <= 180 &&
+        data.overview is string && data.overview.size() <= 2000 &&
+        isOptString(data, 'phone', 40) &&
+        (!( 'courses' in data ) || (data.courses is list && data.courses.size() <= 30)) &&
+        (!( 'labs' in data ) || (data.labs is list && data.labs.size() <= 30));
+    }
+
+    function isValidFacility(data) {
+      return data.keys().hasAll(['id', 'name', 'category', 'location', 'timings', 'summary']) &&
+        isValidId(data.id) &&
+        data.name is string && data.name.size() <= 140 &&
+        data.category is string && data.category.size() <= 60 &&
+        data.location is string && data.location.size() <= 120 &&
+        data.timings is string && data.timings.size() <= 120 &&
+        data.summary is string && data.summary.size() <= 1000 &&
+        isOptString(data, 'contact', 100) &&
+        isOptString(data, 'imageUrl', 600) &&
+        (!( 'highlights' in data ) || (data.highlights is list && data.highlights.size() <= 20));
+    }
+
+    function isValidEvent(data) {
+      return data.keys().hasAll(['id', 'title', 'category', 'scope', 'description', 'eventDate']) &&
+        isValidId(data.id) &&
+        data.title is string && data.title.size() <= 200 &&
+        data.category is string && data.category.size() <= 60 &&
+        isValidScope(data.scope) &&
+        data.description is string && data.description.size() <= 4000 &&
+        data.eventDate is string && data.eventDate.size() <= 20 &&
+        isOptString(data, 'deadlineDate', 20) &&
+        isOptString(data, 'venue', 160) &&
+        isOptString(data, 'imageUrl', 600) &&
+        (!( 'archived' in data ) || data.archived is bool) &&
+        (!( 'eligibility' in data ) || (data.eligibility is list && data.eligibility.size() <= 20)) &&
+        (!( 'coordinators' in data ) || (data.coordinators is list && data.coordinators.size() <= 10));
+    }
+
+    function isValidNotice(data) {
+      return data.keys().hasAll(['id', 'scope', 'category', 'title', 'description']) &&
+        isValidId(data.id) &&
+        isValidScope(data.scope) &&
+        data.category in ['Event', 'Exam', 'Fee', 'General Notice'] &&
+        data.title is string && data.title.size() <= 200 &&
+        data.description is string && data.description.size() <= 4000 &&
+        isOptString(data, 'eventDate', 20) &&
+        isOptString(data, 'deadlineDate', 20) &&
+        (!( 'eligibility' in data ) || (data.eligibility is list && data.eligibility.size() <= 20)) &&
+        (!( 'eligibleDepartments' in data ) || (data.eligibleDepartments is list && data.eligibleDepartments.size() <= 12)) &&
+        (!( 'coordinators' in data ) || (data.coordinators is list && data.coordinators.size() <= 10));
+    }
+
+    function isValidProcedure(data) {
+      return data.keys().hasAll(['id', 'title', 'office', 'summary']) &&
+        isValidId(data.id) &&
+        data.title is string && data.title.size() <= 160 &&
+        data.office is string && data.office.size() <= 120 &&
+        data.summary is string && data.summary.size() <= 1000 &&
+        isOptString(data, 'processingTime', 80) &&
+        (!( 'steps' in data ) || (data.steps is list && data.steps.size() <= 20)) &&
+        (!( 'documentsRequired' in data ) || (data.documentsRequired is list && data.documentsRequired.size() <= 20));
+    }
+
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'role']) &&
+        data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128 &&
+        data.email is string && data.email.size() <= 180 &&
+        data.displayName is string && data.displayName.size() <= 120 &&
+        data.role in ['student', 'faculty', 'parent', 'admin'] &&
+        isOptString(data, 'department', 16) &&
+        isOptString(data, 'rollNumber', 32) &&
+        isOptString(data, 'linkedStudentRoll', 32) &&
+        isOptString(data, 'photoUrl', 600) &&
+        (!( 'emailVerifiedByCode' in data ) || data.emailVerifiedByCode is bool);
+    }
+
+    function isValidStudent(data) {
+      return data.keys().hasAll(['id', 'rollNumber', 'name', 'department', 'email', 'parentEmail']) &&
+        isValidId(data.id) &&
+        data.rollNumber is string && data.rollNumber.size() <= 32 &&
+        data.name is string && data.name.size() <= 120 &&
+        isValidDepartmentCode(data.department) &&
+        data.email is string && data.email.size() <= 180 &&
+        data.parentEmail is string && data.parentEmail.size() <= 180 &&
+        (!( 'year' in data ) || (data.year is number && data.year >= 1 && data.year <= 4)) &&
+        (!( 'attendancePercent' in data ) || (data.attendancePercent is number && data.attendancePercent >= 0 && data.attendancePercent <= 100)) &&
+        (!( 'feeDues' in data ) || (data.feeDues is number && data.feeDues >= 0)) &&
+        isOptString(data, 'section', 8) &&
+        isOptString(data, 'regularClassroom', 80) &&
+        isOptString(data, 'feeDueDate', 20) &&
+        isOptString(data, 'photoUrl', 600);
+    }
+
+    function isValidFaculty(data) {
+      return data.keys().hasAll(['id', 'name', 'department', 'designation', 'email']) &&
+        isValidId(data.id) &&
+        data.name is string && data.name.size() <= 120 &&
+        isValidDepartmentCode(data.department) &&
+        data.designation is string && data.designation.size() >= 2 && data.designation.size() <= 100 &&
+        data.email is string && data.email.size() <= 180 &&
+        isOptString(data, 'contactNumber', 30) &&
+        isOptString(data, 'cabinLocation', 80) &&
+        isOptString(data, 'qualification', 120) &&
+        isOptString(data, 'photoUrl', 2000) &&
+        isOptString(data, 'uid', 128) &&
+        (!( 'subjects' in data ) || (data.subjects is list && data.subjects.size() <= 15)) &&
+        (!( 'syllabusTracker' in data ) || (data.syllabusTracker is list && data.syllabusTracker.size() <= 20));
+    }
+
+    function isValidTimetable(data) {
+      return data.keys().hasAll(['id', 'department', 'day', 'startTime', 'endTime', 'subject', 'room']) &&
+        isValidId(data.id) &&
+        isValidDepartmentCode(data.department) &&
+        data.day in ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'] &&
+        data.startTime is string && data.startTime.size() <= 10 &&
+        data.endTime is string && data.endTime.size() <= 10 &&
+        data.subject is string && data.subject.size() <= 120 &&
+        data.room is string && data.room.size() <= 40 &&
+        isOptString(data, 'section', 8) &&
+        isOptString(data, 'facultyName', 120);
+    }
+
+    function isValidLostFound(data) {
+      return data.keys().hasAll(['id', 'itemName', 'foundLocation', 'contactInfo', 'postedByUid', 'postedByName', 'status']) &&
+        isValidId(data.id) &&
+        data.itemName is string && data.itemName.size() >= 2 && data.itemName.size() <= 140 &&
+        isOptString(data, 'description', 1000) &&
+        data.foundLocation is string && data.foundLocation.size() >= 2 && data.foundLocation.size() <= 160 &&
+        data.contactInfo is string && data.contactInfo.size() >= 3 && data.contactInfo.size() <= 160 &&
+        isOptString(data, 'imageUrl', 250000) &&
+        data.postedByUid is string && data.postedByUid.size() <= 128 &&
+        data.postedByName is string && data.postedByName.size() <= 120 &&
+        data.status in ['active', 'claimed'] &&
+        isOptString(data, 'claimedByName', 120) &&
+        isOptString(data, 'claimedAt', 40);
+    }
+
+    // Startup connection check document
+    match /test/{docId} {
+      allow get: if docId == 'connection';
+    }
+
+    // Seed status flag (publicly readable sentinel for Admin prompt)
+    match /meta/{metaId} {
+      allow get: if metaId == 'seedStatus';
+      allow write: if isAdmin();
+    }
+
+    // Trusted Admin registry
+    match /admins/{adminId} {
+      allow get: if isSignedIn() && isValidId(adminId) && (request.auth.uid == adminId || isAdmin());
+      allow list: if isAdmin();
+      allow create, update, delete: if isAdmin() && isValidId(adminId);
+    }
+
+    // Public Campus Catalogs (Admin Write)
+    match /departments/{deptId} {
+      allow get: if isValidId(deptId);
+      allow list: if true;
+      allow create, update: if isAdmin() && isValidId(deptId) && isValidDepartment(incoming());
+      allow delete: if isAdmin() && isValidId(deptId);
+    }
+
+    match /facilities/{facilityId} {
+      allow get: if isValidId(facilityId);
+      allow list: if true;
+      allow create, update: if isAdmin() && isValidId(facilityId) && isValidFacility(incoming());
+      allow delete: if isAdmin() && isValidId(facilityId);
+    }
+
+    match /events/{eventId} {
+      allow get: if isValidId(eventId);
+      allow list: if true;
+      allow create, update: if isAdmin() && isValidId(eventId) && isValidEvent(incoming());
+      allow delete: if isAdmin() && isValidId(eventId);
+    }
+
+    match /notices/{noticeId} {
+      allow get: if isValidId(noticeId);
+      allow list: if true;
+      allow create, update: if isAdmin() && isValidId(noticeId) && isValidNotice(incoming());
+      allow delete: if isAdmin() && isValidId(noticeId);
+    }
+
+    match /procedures/{procId} {
+      allow get: if isValidId(procId);
+      allow list: if true;
+      allow create, update: if isAdmin() && isValidId(procId) && isValidProcedure(incoming());
+      allow delete: if isAdmin() && isValidId(procId);
+    }
+
+    // User Profiles (PII isolated to owner or Admin; RBAC role locked)
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (request.auth.uid == userId || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isSignedIn() && isValidId(userId) &&
+        isValidUserProfile(incoming()) &&
+        request.auth.uid == userId &&
+        incoming().uid == request.auth.uid &&
+        (isAdmin() || incoming().role != 'admin');
+      allow update: if isSignedIn() && isValidId(userId) &&
+        isValidUserProfile(incoming()) && (
+          isAdmin() || (
+            request.auth.uid == userId &&
+            incoming().uid == existing().uid &&
+            incoming().role == existing().role &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'displayName', 'department', 'rollNumber', 'linkedStudentRoll', 'photoUrl', 'emailVerifiedByCode', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isAdmin() && isValidId(userId);
+    }
+
+    // Student Academic Records (strict owner / linked parent / faculty / Admin scoping)
+    match /students/{studentId} {
+      allow get: if isSignedIn() && isValidId(studentId) && (
+        isAdmin() ||
+        isFacultyUser() ||
+        existing().email == request.auth.token.email ||
+        existing().parentEmail == request.auth.token.email
+      );
+      allow list: if isSignedIn() && (
+        isAdmin() ||
+        isFacultyUser() ||
+        resource.data.email == request.auth.token.email ||
+        resource.data.parentEmail == request.auth.token.email
+      );
+      allow create, update: if isAdmin() && isValidId(studentId) && isValidStudent(incoming());
+      allow delete: if isAdmin() && isValidId(studentId);
+    }
+
+    // Faculty Profiles (signed-in read; Designation strictly Admin-locked)
+    match /faculty/{facultyId} {
+      allow get: if isSignedIn() && isValidId(facultyId);
+      allow list: if isSignedIn();
+      allow create: if isAdmin() && isValidId(facultyId) && isValidFaculty(incoming());
+      allow update: if isSignedIn() && isValidId(facultyId) &&
+        isValidFaculty(incoming()) && (
+          isAdmin() || (
+            (existing().uid == request.auth.uid || existing().email == request.auth.token.email) &&
+            incoming().designation == existing().designation &&
+            incoming().department == existing().department &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'contactNumber', 'photoUrl', 'syllabusTracker', 'updatedAt', 'uid'
+            ])
+          )
+        );
+      allow delete: if isAdmin() && isValidId(facultyId);
+    }
+
+    // Timetables (signed-in users read; Admin write)
+    match /timetables/{slotId} {
+      allow get: if isSignedIn() && isValidId(slotId);
+      allow list: if isSignedIn();
+      allow create, update: if isAdmin() && isValidId(slotId) && isValidTimetable(incoming());
+      allow delete: if isAdmin() && isValidId(slotId);
+    }
+
+    // Lost & Found (authenticated users post; ONLY original poster or Admin can claim)
+    match /lostFound/{itemId} {
+      allow get: if isSignedIn() && isValidId(itemId);
+      allow list: if isSignedIn();
+      allow create: if isSignedIn() && isValidId(itemId) &&
+        isValidLostFound(incoming()) &&
+        incoming().postedByUid == request.auth.uid &&
+        incoming().status == 'active';
+      allow update: if isSignedIn() && isValidId(itemId) &&
+        isValidLostFound(incoming()) && (
+          isAdmin() || (
+            existing().postedByUid == request.auth.uid &&
+            existing().status == 'active' &&
+            incoming().status == 'claimed' &&
+            incoming().postedByUid == existing().postedByUid &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'claimedByName', 'claimedAt'])
+          )
+        );
+      allow delete: if isAdmin() && isValidId(itemId);
+    }
+  }
+}

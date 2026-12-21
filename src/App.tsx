@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { onAuthStateChanged, signOut } from 'firebase/auth';
+import { Loader2 } from 'lucide-react';
 import { auth, testConnection } from './services/firebaseConfig';
 import {
   checkIsAdmin,
@@ -41,15 +42,15 @@ import type {
 } from './types/portal';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { RoleLanding } from './components/RoleLanding';
-import { AuthModal } from './components/AuthModal';
+import { AuthScreen } from './components/AuthScreen';
 import { PortalShell } from './components/PortalShell';
 
 export default function App() {
   const [authReady, setAuthReady] = useState(false);
   const [currentUid, setCurrentUid] = useState<string | null>(null);
   const [activeRole, setActiveRole] = useState<UserRole | null>(null);
+  const [authScreenRole, setAuthScreenRole] = useState<Exclude<UserRole, 'visitor'> | null>(null);
   const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
-  const [authModalRole, setAuthModalRole] = useState<Exclude<UserRole, 'visitor'> | null>(null);
   const [activeModule, setActiveModule] = useState<PortalModule>('overview');
 
   const [departments, setDepartments] = useState<DepartmentRecord[]>(SEED_DEPARTMENTS);
@@ -69,7 +70,7 @@ export default function App() {
     testConnection();
   }, []);
 
-  // Load public catalog on mount (safe for Visitors with zero PII)
+  // Load public catalog on mount (no login required, zero PII)
   const loadPublicCatalog = useCallback(async () => {
     const [catalog, seededFlag] = await Promise.all([
       fetchPublicCampusData(),
@@ -88,39 +89,36 @@ export default function App() {
   }, [loadPublicCatalog]);
 
   // Load role-gated Firestore collections once authenticated
-  const loadProtectedData = useCallback(
-    async (role: UserRole, email: string) => {
-      if (role === 'visitor') {
-        setStudents([]);
-        setLostFoundItems([]);
-        return;
-      }
-      setLoadingData(true);
-      try {
-        const [facList, ttList, stuList, lfList] = await Promise.all([
-          fetchFacultyDirectory().catch(() => SEED_FACULTY),
-          fetchTimetables().catch(() => SEED_TIMETABLES),
-          fetchStudentsForRole(role, email).catch(() => []),
-          fetchLostFoundItems().catch(() => []),
-        ]);
-        setFaculty(facList);
-        setTimetables(ttList);
-        setStudents(stuList);
-        setLostFoundItems(lfList);
-      } finally {
-        setLoadingData(false);
-      }
-    },
-    []
-  );
+  const loadProtectedData = useCallback(async (role: UserRole, email: string) => {
+    if (role === 'visitor') {
+      setStudents([]);
+      setLostFoundItems([]);
+      return;
+    }
+    setLoadingData(true);
+    try {
+      const [facList, ttList, stuList, lfList] = await Promise.all([
+        fetchFacultyDirectory().catch(() => SEED_FACULTY),
+        fetchTimetables().catch(() => SEED_TIMETABLES),
+        fetchStudentsForRole(role, email).catch(() => []),
+        fetchLostFoundItems().catch(() => []),
+      ]);
+      setFaculty(facList);
+      setTimetables(ttList);
+      setStudents(stuList);
+      setLostFoundItems(lfList);
+    } finally {
+      setLoadingData(false);
+    }
+  }, []);
 
-  // Subscribe to Firebase Auth state once
+  // Subscribe to Firebase Auth state ONCE — never auto-login or skip landing when null
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
-      setAuthReady(true);
       if (!user) {
         setCurrentUid(null);
         setUserProfile(null);
+        setAuthReady(true);
         return;
       }
       setCurrentUid(user.uid);
@@ -128,9 +126,6 @@ export default function App() {
         const profile = await loadUserProfile(user.uid);
         if (profile) {
           setUserProfile(profile);
-          if (activeRole === null) {
-            // Keep landing visible unless returning after sign-in modal
-          }
         } else {
           const isAdmin = await checkIsAdmin(user.uid, user.email, user.emailVerified);
           setUserProfile({
@@ -141,11 +136,13 @@ export default function App() {
           });
         }
       } catch {
-        // Handled safely in UI
+        // Keep landing accessible if profile read fails
+      } finally {
+        setAuthReady(true);
       }
     });
     return unsubscribe;
-  }, [activeRole]);
+  }, []);
 
   const handleRefreshAll = useCallback(async () => {
     await loadPublicCatalog();
@@ -156,23 +153,28 @@ export default function App() {
 
   const handleSelectRoleFromLanding = (role: UserRole) => {
     if (role === 'visitor') {
+      // Visitor enters directly with NO login required
+      setAuthScreenRole(null);
       setActiveRole('visitor');
       setActiveModule('overview');
       return;
     }
-    setAuthModalRole(role);
+    // Student, Faculty, Parent, Admin ALWAYS go to the dedicated Login / Register screen
+    setActiveRole(null);
+    setAuthScreenRole(role);
   };
 
   const handleExploreModuleFromLanding = (module: PortalModule) => {
+    setAuthScreenRole(null);
     setActiveRole('visitor');
     setActiveModule(module);
   };
 
   const handleAuthenticated = async (role: Exclude<UserRole, 'visitor'>) => {
-    setAuthModalRole(null);
+    setAuthScreenRole(null);
     const user = auth.currentUser;
     if (user) {
-      const profile = await loadUserProfile(user.uid);
+      const profile = await loadUserProfile(user.uid).catch(() => null);
       if (profile) setUserProfile(profile);
       setCurrentUid(user.uid);
       await loadProtectedData(role, user.email || '');
@@ -181,9 +183,14 @@ export default function App() {
     setActiveModule(role === 'admin' ? 'admin' : 'overview');
   };
 
-  const handleSignOut = async () => {
-    await signOut(auth);
+  const handleLogout = async () => {
+    try {
+      await signOut(auth);
+    } catch {
+      // Proceed resetting view state cleanly
+    }
     setActiveRole(null);
+    setAuthScreenRole(null);
     setUserProfile(null);
     setCurrentUid(null);
     setStudents([]);
@@ -254,20 +261,30 @@ export default function App() {
     );
   };
 
+  // Loading spinner while Firebase Auth initializes
   if (!authReady) {
     return (
-      <div className="min-h-screen bg-white flex items-center justify-center">
-        <div className="text-center space-y-2">
-          <p className="font-serif text-2xl font-bold text-[#0B1F3A]">AITAM</p>
-          <p className="text-xs text-[#64748B]">Loading campus portal...</p>
-        </div>
+      <div className="min-h-screen bg-white flex flex-col items-center justify-center gap-3">
+        <Loader2 className="w-7 h-7 text-[#0B1F3A] animate-spin" />
+        <p className="font-serif text-xl font-bold text-[#0B1F3A]">AITAM</p>
+        <p className="text-xs text-[#64748B]">Initializing portal...</p>
       </div>
     );
   }
 
   return (
     <ErrorBoundary>
-      {!activeRole ? (
+      {authScreenRole ? (
+        <AuthScreen
+          selectedRole={authScreenRole}
+          onBack={() => {
+            setAuthScreenRole(null);
+            setActiveRole(null);
+          }}
+          onChangeRole={(r) => setAuthScreenRole(r)}
+          onAuthenticated={handleAuthenticated}
+        />
+      ) : !activeRole || (activeRole !== 'visitor' && !currentUid) ? (
         <RoleLanding
           onSelectRole={handleSelectRoleFromLanding}
           onExploreModule={handleExploreModuleFromLanding}
@@ -281,9 +298,10 @@ export default function App() {
           onSelectModule={setActiveModule}
           onSwitchRoleOrExit={() => {
             setActiveRole(null);
+            setAuthScreenRole(null);
             setActiveModule('overview');
           }}
-          onSignOut={handleSignOut}
+          onSignOut={handleLogout}
           departments={departments}
           facilities={facilities}
           events={events}
@@ -301,15 +319,6 @@ export default function App() {
           onSaveFacultyProfile={handleSaveFacultyProfile}
           onSaveSyllabus={handleSaveSyllabus}
           onToggleEventArchive={handleToggleEventArchive}
-        />
-      )}
-
-      {authModalRole && (
-        <AuthModal
-          selectedRole={authModalRole}
-          onClose={() => setAuthModalRole(null)}
-          onChangeRole={(r) => setAuthModalRole(r)}
-          onAuthenticated={handleAuthenticated}
         />
       )}
     </ErrorBoundary>

@@ -256,15 +256,16 @@ export function PortalShell({
 
           <div className="flex items-center gap-3 shrink-0">
             <button
+              type="button"
               onClick={role === 'visitor' ? onSwitchRoleOrExit : onSignOut}
-              className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-[#0B1F3A] rounded-md hover:bg-[#132E54] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-[#0B1F3A] rounded-md hover:bg-[#132E54] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               {role === 'visitor' ? (
                 'Switch Role'
               ) : (
                 <>
                   <LogOut className="w-3.5 h-3.5" />
-                  Sign Out
+                  Logout
                 </>
               )}
             </button>
@@ -353,9 +354,9 @@ export function PortalShell({
             )}
             <button
               onClick={role === 'visitor' ? onSwitchRoleOrExit : onSignOut}
-              className="mt-2 w-full py-2 text-xs font-semibold text-white bg-[#0B1F3A] rounded-md"
+              className="mt-2 w-full py-2 text-xs font-semibold text-white bg-[#0B1F3A] rounded-md cursor-pointer"
             >
-              {role === 'visitor' ? 'Switch Role' : 'Sign Out'}
+              {role === 'visitor' ? 'Switch Role' : 'Logout'}
             </button>
           </div>
         )}

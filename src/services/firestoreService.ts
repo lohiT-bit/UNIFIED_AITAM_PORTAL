@@ -94,13 +94,22 @@ export async function saveUserProfile(profile: UserProfile): Promise<void> {
       }
       await updateDoc(ref, updatePayload);
     } else {
-      await setDoc(ref, {
-        ...profile,
-        displayName: profile.displayName.slice(0, 120),
+      const createPayload: Record<string, unknown> = {
+        uid: profile.uid,
         email: profile.email.toLowerCase().slice(0, 180),
+        displayName: profile.displayName.slice(0, 120),
+        role: profile.role,
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
-      });
+      };
+      if (profile.department) createPayload.department = profile.department;
+      if (profile.rollNumber) createPayload.rollNumber = profile.rollNumber.slice(0, 32);
+      if (profile.linkedStudentRoll) createPayload.linkedStudentRoll = profile.linkedStudentRoll.slice(0, 32);
+      if (profile.photoUrl) createPayload.photoUrl = profile.photoUrl.slice(0, 600);
+      if (typeof profile.emailVerifiedByCode === 'boolean') {
+        createPayload.emailVerifiedByCode = profile.emailVerifiedByCode;
+      }
+      await setDoc(ref, createPayload);
     }
   } catch (err) {
     handleFirestoreError(err, OperationType.WRITE, path);
